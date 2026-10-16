@@ -1,6 +1,6 @@
 # GenAI Especialización
 
-Repositorio con los cuatro proyectos de la especialización en Generative AI del Bachillerato en Ingeniería en IA (ULACIT). Cada proyecto se documenta mientras se construye.
+Repositorio con los cuatro proyectos de la especialización en Generative AI del Bachillerato en Ingeniería en IA. Cada proyecto se documenta mientras se construye.
 
 ## Proyectos
 
