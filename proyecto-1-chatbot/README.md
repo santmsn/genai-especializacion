@@ -17,7 +17,26 @@ Chatbot que responde por consola o web usando la API de OpenAI, con historial de
 
 ## Cómo correrlo
 
-Pendiente. Se completa cuando el código esté funcionando.
+```bash
+cd proyecto-1-chatbot
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env        # y poné tu OPENAI_API_KEY dentro
+python src/chat.py
+```
+
+## Pruebas
+
+Las pruebas no llaman a la API ni gastan tokens: usan un cliente falso.
+
+```bash
+pytest tests/
+```
+
+## Estructura del código
+
+- `src/chat.py`: clase `Chat` con system prompt, historial de ventana fija y el bucle de consola.
+- `tests/test_historial.py`: verifica el recorte del historial y que el system prompt viaje en cada llamada.
 
 ## Resultados
 
