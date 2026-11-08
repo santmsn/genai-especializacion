@@ -8,18 +8,18 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from fastapi.testclient import TestClient  # noqa: E402
 
 import api  # noqa: E402
+import memoria  # noqa: E402
 from test_historial import ClienteFalso  # noqa: E402
 
 cliente_http = TestClient(api.app)
 
 
 @pytest.fixture(autouse=True)
-def api_limpia():
-    """Antes de cada prueba: sin conversaciones y con cliente falso (sin gastar saldo)."""
-    api.sesiones.clear()
+def api_limpia(tmp_path):
+    """Antes de cada prueba: base de datos nueva y cliente falso (sin gastar saldo)."""
+    api.RUTA_BD = str(tmp_path / "prueba.db")
     api.cliente_llm = ClienteFalso()
     yield
-    api.sesiones.clear()
 
 
 def test_salud_responde_ok():
@@ -34,24 +34,43 @@ def test_chat_devuelve_la_respuesta_del_bot():
     assert respuesta.json() == {"chat_id": "506111", "respuesta": "respuesta de prueba"}
 
 
+def test_el_chat_queda_guardado_en_la_base_de_datos():
+    cliente_http.post("/chat", json={"chat_id": "ana", "texto": "Soy Ana"})
+
+    assert memoria.cargar_historial(api.RUTA_BD, "ana", 10) == [
+        {"role": "user", "content": "Soy Ana"},
+        {"role": "assistant", "content": "respuesta de prueba"},
+    ]
+
+
+def test_el_historial_sobrevive_entre_peticiones():
+    # Cada petición crea un Chat nuevo en RAM: el historial tiene que venir de la BD.
+    cliente_http.post("/chat", json={"chat_id": "ana", "texto": "Soy Ana"})
+    cliente_http.post("/chat", json={"chat_id": "ana", "texto": "¿Cómo me llamo?"})
+
+    ultima_llamada = api.cliente_llm.enviados[-1]
+    contenidos = [m["content"] for m in ultima_llamada]
+    assert "Soy Ana" in contenidos
+
+
 def test_cada_paciente_tiene_su_propio_historial():
-    cliente_http.post("/chat", json={"chat_id": "paciente_a", "texto": "Soy Ana"})
-    cliente_http.post("/chat", json={"chat_id": "paciente_a", "texto": "Quiero una limpieza"})
-    cliente_http.post("/chat", json={"chat_id": "paciente_b", "texto": "Soy Beto"})
+    cliente_http.post("/chat", json={"chat_id": "ana", "texto": "Soy Ana"})
+    cliente_http.post("/chat", json={"chat_id": "beto", "texto": "Soy Beto"})
 
-    historial_a = [m["content"] for m in api.sesiones["paciente_a"].historial]
-    historial_b = [m["content"] for m in api.sesiones["paciente_b"].historial]
+    contenidos_beto = [m["content"] for m in api.cliente_llm.enviados[-1]]
+    assert "Soy Ana" not in contenidos_beto
 
-    assert "Soy Ana" in historial_a
-    assert "Soy Beto" not in historial_a
-    assert historial_b == ["Soy Beto", "respuesta de prueba"]
+
+def test_ver_historial():
+    cliente_http.post("/chat", json={"chat_id": "ana", "texto": "Hola"})
+    respuesta = cliente_http.get("/chat/ana/historial")
+    assert len(respuesta.json()["mensajes"]) == 2
 
 
 def test_borrar_conversacion():
     cliente_http.post("/chat", json={"chat_id": "506111", "texto": "Hola"})
     respuesta = cliente_http.delete("/chat/506111")
-    assert respuesta.json() == {"chat_id": "506111", "borrado": True}
-    assert "506111" not in api.sesiones
+    assert respuesta.json() == {"chat_id": "506111", "borrado": True, "mensajes_borrados": 2}
 
 
 def test_chat_sin_chat_id_da_error_422():
