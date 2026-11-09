@@ -28,10 +28,15 @@ st.set_page_config(page_title="Happy Dent", page_icon="🦷")
 st.title("🦷 Happy Dent")
 st.caption("Asistente virtual de práctica. No agenda citas reales.")
 
-# session_state sobrevive a las re-ejecuciones: sin esto, cada mensaje
-# generaría un chat_id nuevo y el bot olvidaría todo.
+# session_state sobrevive a las re-ejecuciones, pero se borra al recargar la página.
+# Por eso el chat_id también se guarda en la URL (?chat_id=...): al recargar,
+# el navegador vuelve a mandar la misma dirección y recuperamos la conversación.
+#
+# Ojo: la URL no es secreta. Quien tenga el link puede ver la conversación.
+# Para un sistema real con pacientes, esto se reemplaza por un inicio de sesión.
 if "chat_id" not in st.session_state:
-    st.session_state.chat_id = nuevo_chat_id()
+    st.session_state.chat_id = st.query_params.get("chat_id") or nuevo_chat_id()
+st.query_params["chat_id"] = st.session_state.chat_id
 chat_id = st.session_state.chat_id
 
 with st.sidebar:

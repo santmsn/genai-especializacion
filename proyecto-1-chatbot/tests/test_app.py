@@ -20,6 +20,27 @@ def test_la_pagina_carga_sin_errores(tmp_path, monkeypatch):
     assert app.title[0].value == "🦷 Happy Dent"
 
 
+def test_el_chat_id_de_la_url_recupera_la_conversacion(tmp_path, monkeypatch):
+    # Simula recargar la página: la conversación está en la BD y el chat_id viene en la URL.
+    ruta = str(tmp_path / "prueba.db")
+    monkeypatch.setenv("RUTA_BD", ruta)
+    memoria.guardar_mensaje(ruta, "web-abc123", "user", "Quiero una limpieza")
+
+    app = AppTest.from_file(RUTA_APP)
+    app.query_params["chat_id"] = "web-abc123"
+    app.run()
+
+    assert not app.exception
+    assert "Quiero una limpieza" in [m.value for m in app.markdown]
+
+
+def test_sin_chat_id_en_la_url_se_crea_uno_nuevo(tmp_path, monkeypatch):
+    monkeypatch.setenv("RUTA_BD", str(tmp_path / "prueba.db"))
+    app = AppTest.from_file(RUTA_APP).run()
+
+    assert app.session_state["chat_id"].startswith("web-")
+
+
 def test_mandar_un_mensaje_muestra_la_respuesta(tmp_path, monkeypatch):
     ruta = str(tmp_path / "prueba.db")
     monkeypatch.setenv("RUTA_BD", ruta)
