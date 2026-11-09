@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 import memoria
-from chat import MENSAJES_MAXIMOS, Chat
+import servicio
 
 app = FastAPI(title="Happy Dent Bot")
 
@@ -48,24 +48,8 @@ def salud():
 
 @app.post("/chat", response_model=Respuesta)
 def conversar(mensaje: Mensaje):
-    """Flujo: leer de la BD → trabajar en RAM → llamar al modelo → guardar en la BD."""
-    # 1. Leer de la base de datos los últimos mensajes de este paciente.
-    historial = memoria.cargar_historial(RUTA_BD, mensaje.chat_id, MENSAJES_MAXIMOS)
-
-    # 2. Armar un Chat en RAM con ese historial.
-    chat = Chat(cliente=cliente_llm)
-    chat.historial = historial
-
-    # 3. Guardar el mensaje del paciente antes de llamar al modelo,
-    #    así no se pierde aunque OpenAI falle.
-    memoria.guardar_mensaje(RUTA_BD, mensaje.chat_id, "user", mensaje.texto)
-
-    # 4. Llamar al modelo.
-    texto_bot = chat.responder(mensaje.texto)
-
-    # 5. Guardar la respuesta del bot.
-    memoria.guardar_mensaje(RUTA_BD, mensaje.chat_id, "assistant", texto_bot)
-
+    """Recibe un mensaje y responde con el historial guardado de ese chat_id."""
+    texto_bot = servicio.conversar(RUTA_BD, mensaje.chat_id, mensaje.texto, cliente=cliente_llm)
     return Respuesta(chat_id=mensaje.chat_id, respuesta=texto_bot)
 
 

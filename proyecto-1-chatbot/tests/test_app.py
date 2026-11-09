@@ -1,0 +1,41 @@
+import os
+import sys
+
+RAIZ_SRC = os.path.join(os.path.dirname(__file__), "..", "src")
+sys.path.insert(0, RAIZ_SRC)
+
+from streamlit.testing.v1 import AppTest  # noqa: E402
+
+import memoria  # noqa: E402
+import servicio  # noqa: E402
+
+RUTA_APP = os.path.join(RAIZ_SRC, "app.py")
+
+
+def test_la_pagina_carga_sin_errores(tmp_path, monkeypatch):
+    monkeypatch.setenv("RUTA_BD", str(tmp_path / "prueba.db"))
+    app = AppTest.from_file(RUTA_APP).run()
+
+    assert not app.exception
+    assert app.title[0].value == "🦷 Happy Dent"
+
+
+def test_mandar_un_mensaje_muestra_la_respuesta(tmp_path, monkeypatch):
+    ruta = str(tmp_path / "prueba.db")
+    monkeypatch.setenv("RUTA_BD", ruta)
+
+    # Reemplazamos la llamada al modelo para no gastar saldo, pero sí guardamos en la BD.
+    def conversar_falso(ruta_bd, chat_id, texto, cliente=None):
+        memoria.guardar_mensaje(ruta_bd, chat_id, "user", texto)
+        memoria.guardar_mensaje(ruta_bd, chat_id, "assistant", "respuesta de prueba")
+        return "respuesta de prueba"
+
+    monkeypatch.setattr(servicio, "conversar", conversar_falso)
+
+    app = AppTest.from_file(RUTA_APP).run()
+    app.chat_input[0].set_value("Hola").run()
+
+    assert not app.exception
+    textos = [m.value for m in app.markdown]
+    assert "Hola" in textos
+    assert "respuesta de prueba" in textos
