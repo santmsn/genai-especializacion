@@ -1,7 +1,10 @@
 """Página web del chatbot con Streamlit.
 
 Correr desde la carpeta proyecto-1-chatbot:
-    streamlit run src/app.py
+    streamlit run app.py
+
+Está en esta carpeta (y no en src/) porque Streamlit Cloud busca el archivo
+requirements.txt en la misma carpeta que el archivo principal de la app.
 
 Idea clave de Streamlit: cada vez que el usuario hace algo (escribe un mensaje,
 toca un botón), el archivo entero se vuelve a ejecutar de arriba a abajo.
@@ -9,14 +12,22 @@ Lo que tiene que sobrevivir entre ejecuciones se guarda en st.session_state.
 """
 
 import os
+import sys
 import uuid
 
 import streamlit as st
 
-import memoria
-import servicio
+# Permite importar los módulos de src/ (memoria, servicio, chat).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+
+import memoria  # noqa: E402
+import servicio  # noqa: E402
 
 RUTA_BD = os.getenv("RUTA_BD", "historial.db")
+
+# Límite de mensajes del usuario por conversación. Con un link público, cualquiera
+# podría escribir sin parar y gastar el saldo de OpenAI. Esto pone un techo al costo.
+MAX_MENSAJES_POR_CHAT = int(os.getenv("MAX_MENSAJES_POR_CHAT", "20"))
 
 
 def nuevo_chat_id():
@@ -47,9 +58,18 @@ with st.sidebar:
         st.rerun()
 
 # Mostrar lo que ya se habló, leyendo desde la base de datos.
-for mensaje in memoria.cargar_historial(RUTA_BD, chat_id, 1000):
+historial = memoria.cargar_historial(RUTA_BD, chat_id, 1000)
+for mensaje in historial:
     with st.chat_message(mensaje["role"]):
         st.markdown(mensaje["content"])
+
+mensajes_usuario = sum(1 for m in historial if m["role"] == "user")
+if mensajes_usuario >= MAX_MENSAJES_POR_CHAT:
+    st.info(
+        f"Esta conversación llegó al límite de {MAX_MENSAJES_POR_CHAT} mensajes. "
+        "Tocá «Nueva conversación» en el menú de la izquierda para seguir."
+    )
+    st.stop()
 
 # Cuadro para escribir. Devuelve el texto cuando el usuario presiona Enter.
 texto = st.chat_input("Escribí tu mensaje")

@@ -9,7 +9,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 import memoria  # noqa: E402
 import servicio  # noqa: E402
 
-RUTA_APP = os.path.join(RAIZ_SRC, "app.py")
+RUTA_APP = os.path.join(os.path.dirname(__file__), "..", "app.py")
 
 
 def test_la_pagina_carga_sin_errores(tmp_path, monkeypatch):
@@ -60,3 +60,20 @@ def test_mandar_un_mensaje_muestra_la_respuesta(tmp_path, monkeypatch):
     textos = [m.value for m in app.markdown]
     assert "Hola" in textos
     assert "respuesta de prueba" in textos
+
+
+def test_al_llegar_al_limite_no_deja_escribir_mas(tmp_path, monkeypatch):
+    ruta = str(tmp_path / "prueba.db")
+    monkeypatch.setenv("RUTA_BD", ruta)
+    monkeypatch.setenv("MAX_MENSAJES_POR_CHAT", "2")
+    for i in range(2):
+        memoria.guardar_mensaje(ruta, "web-lleno", "user", f"mensaje {i}")
+        memoria.guardar_mensaje(ruta, "web-lleno", "assistant", "ok")
+
+    app = AppTest.from_file(RUTA_APP)
+    app.query_params["chat_id"] = "web-lleno"
+    app.run()
+
+    assert not app.exception
+    assert len(app.chat_input) == 0
+    assert "límite" in app.info[0].value
