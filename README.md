@@ -6,7 +6,7 @@ Repositorio con los cuatro proyectos de la especialización en Generative AI del
 
 | # | Proyecto | Cuatrimestres | Estado |
 |---|---|---|---|
-| 1 | Chatbot con API (OpenAI, historial, Streamlit) | 4-5 | En curso |
+| 1 | Chatbot con API (OpenAI, historial, Streamlit) | 4-5 | Terminado ([demo](https://happydent-santmsn.streamlit.app)) |
 | 2 | Sistema RAG sobre documentos propios | 6-7 | Pendiente |
 | 3 | Agente autónomo con herramientas | 8-9 | Pendiente |
 | 4 | Fine-tuning + despliegue en producción | 10-11 | Pendiente |
